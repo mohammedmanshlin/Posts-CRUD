@@ -5,52 +5,56 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Post;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class PostController extends Controller
 {
-    // 1. عرض كل المقالات (Read)
     public function index()
     {
-        return response()->json(Post::latest()->get());
+        return Post::with('user:id,name,role')->latest()->get();
     }
 
-    // 2. إضافة مقال جديد (Create)
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'title'   => 'required|string|max:255',
+            'title' => 'required|string|max:255',
             'content' => 'required|string',
         ]);
 
-        $post = Post::create($validated);
+        $post = $request->user()->posts()->create($validated);
+        $post->load('user:id,name,role');
 
         return response()->json($post, 201);
     }
 
-    // عرض مقال واحد فقط
     public function show(Post $post)
     {
-        return response()->json($post);
+        return $post->load('user:id,name,role');
     }
 
-    // 3. تعديل مقال موجود (Update)
     public function update(Request $request, Post $post)
     {
+        Gate::authorize('update', $post);
+
         $validated = $request->validate([
-            'title'   => 'required|string|max:255',
-            'content' => 'required|string',
+            'title' => 'sometimes|required|string|max:255',
+            'content' => 'sometimes|required|string',
         ]);
 
         $post->update($validated);
+        $post->load('user:id,name,role');
 
         return response()->json($post);
     }
 
-    // 4. حذف مقال (Delete)
     public function destroy(Post $post)
     {
+        Gate::authorize('delete', $post);
+
         $post->delete();
 
-        return response()->json(['message' => 'تم حذف المقال بنجاح']);
+        return response()->json([
+            'message' => 'تم حذف المقال بنجاح.',
+        ]);
     }
 }
